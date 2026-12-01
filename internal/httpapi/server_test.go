@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/httpapi"
-	"finba.se/geo/internal/importer"
-	"finba.se/geo/internal/repository"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/httpapi"
+	"github.com/agharium/geo-api/internal/importer"
+	"github.com/agharium/geo-api/internal/repository"
 )
 
 func TestHTTPAPI(t *testing.T) {
@@ -23,6 +23,7 @@ func TestHTTPAPI(t *testing.T) {
 		if rr.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%s", rr.Code, rr.Body.String())
 		}
+
 		var body map[string]string
 		decode(t, rr, &body)
 		if body["status"] != "ok" {
@@ -227,7 +228,29 @@ func TestHTTPAPI(t *testing.T) {
 	})
 }
 
+func TestHTTPAPIBasePath(t *testing.T) {
+	prefixed := newTestHandlerWithOptions(t, httpapi.Options{BasePath: "//geo//"})
+
+	for _, path := range []string{"/geo/health", "/geo/version", "/geo/v1/version", "/geo/v1/countries"} {
+		rr := do(t, prefixed, http.MethodGet, path, "")
+		if rr.Code != http.StatusOK {
+			t.Fatalf("path=%s status=%d body=%s", path, rr.Code, rr.Body.String())
+		}
+	}
+
+	if rr := do(t, prefixed, http.MethodGet, "/health", ""); rr.Code != http.StatusNotFound {
+		t.Fatalf("unprefixed status=%d", rr.Code)
+	}
+	if rr := do(t, prefixed, http.MethodGet, "/geo/unknown", ""); rr.Code != http.StatusNotFound {
+		t.Fatalf("unknown status=%d", rr.Code)
+	}
+}
+
 func newTestHandler(t *testing.T) http.Handler {
+	return newTestHandlerWithOptions(t)
+}
+
+func newTestHandlerWithOptions(t *testing.T, opts ...httpapi.Options) http.Handler {
 	t.Helper()
 	out := filepath.Join(t.TempDir(), "geo.db")
 	_, err := importer.Run(context.Background(), importer.Options{
@@ -244,7 +267,7 @@ func newTestHandler(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	return httpapi.New(repository.New(db), nil, nil).Handler()
+	return httpapi.New(repository.New(db), nil, nil, opts...).Handler()
 }
 
 func do(t *testing.T, h http.Handler, method, path, reqID string) *httptest.ResponseRecorder {

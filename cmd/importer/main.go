@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"finba.se/geo/internal/importer"
-	"finba.se/geo/internal/model"
+	"github.com/agharium/geo-api/internal/importer"
+	"github.com/agharium/geo-api/internal/model"
 
 	_ "time/tzdata"
 )

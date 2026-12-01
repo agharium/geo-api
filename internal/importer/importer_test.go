@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/importer"
-	"finba.se/geo/internal/model"
-	"finba.se/geo/internal/repository"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/importer"
+	"github.com/agharium/geo-api/internal/model"
+	"github.com/agharium/geo-api/internal/repository"
 )
 
 func TestImportSuccessAndMetadata(t *testing.T) {

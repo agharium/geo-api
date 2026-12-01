@@ -10,7 +10,7 @@ import (
 // WriteHuman writes a concise operational report to w.
 func WriteHuman(w io.Writer, rep Report) error {
 	b := &strings.Builder{}
-	fmt.Fprintln(b, "Finba Geo database")
+	fmt.Fprintln(b, "Geo API database")
 	fmt.Fprintln(b, "==================")
 	fmt.Fprintln(b)
 

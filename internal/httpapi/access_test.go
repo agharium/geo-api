@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"finba.se/geo/internal/access"
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/httpapi"
-	"finba.se/geo/internal/importer"
-	"finba.se/geo/internal/repository"
+	"github.com/agharium/geo-api/internal/access"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/httpapi"
+	"github.com/agharium/geo-api/internal/importer"
+	"github.com/agharium/geo-api/internal/repository"
 )
 
 func TestAccessIntegration(t *testing.T) {

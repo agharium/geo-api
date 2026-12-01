@@ -10,12 +10,12 @@ import (
 	"syscall"
 	"time"
 
-	"finba.se/geo/internal/access"
-	"finba.se/geo/internal/buildinfo"
-	"finba.se/geo/internal/config"
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/httpapi"
-	"finba.se/geo/internal/repository"
+	"github.com/agharium/geo-api/internal/access"
+	"github.com/agharium/geo-api/internal/buildinfo"
+	"github.com/agharium/geo-api/internal/config"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/httpapi"
+	"github.com/agharium/geo-api/internal/repository"
 )
 
 func main() {
@@ -35,7 +35,9 @@ func main() {
 		"build_date", buildinfo.BuildDate,
 		"go_version", buildinfo.Snapshot("").GoVersion,
 		"environment", cfg.Env,
+		"host", cfg.Host,
 		"port", cfg.Port,
+		"base_path", cfg.BasePath,
 		"database", cfg.DatabasePath,
 		"access", cfg.Access.String(),
 	)
@@ -57,10 +59,13 @@ func main() {
 
 	accessMW := access.NewMiddleware(cfg.Access, limiter, logger)
 	repo := repository.New(db)
-	api := httpapi.New(repo, logger, accessMW, httpapi.Options{Environment: cfg.Env})
+	api := httpapi.New(repo, logger, accessMW, httpapi.Options{
+		Environment: cfg.Env,
+		BasePath:    cfg.BasePath,
+	})
 
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
+		Addr:              cfg.Host + ":" + cfg.Port,
 		Handler:           api.Handler(),
 		ReadTimeout:       cfg.ReadTimeout,
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,

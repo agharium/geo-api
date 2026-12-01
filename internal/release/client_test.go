@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"finba.se/geo/internal/release"
+	"github.com/agharium/geo-api/internal/release"
 )
 
 func TestLatest(t *testing.T) {
@@ -228,7 +228,7 @@ func assertHeaders(t *testing.T, r *http.Request) {
 	if got := r.Header.Get("Accept"); got != "application/vnd.github+json" {
 		t.Fatalf("Accept=%q", got)
 	}
-	if got := r.Header.Get("User-Agent"); got != "finba-geo" {
+	if got := r.Header.Get("User-Agent"); got != "geo-api" {
 		t.Fatalf("User-Agent=%q", got)
 	}
 }

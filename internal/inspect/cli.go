@@ -76,7 +76,7 @@ func UsageText() string {
   inspect --database ./data/geo.db
   inspect ./data/geo.db
 
-Inspect a Finba Geo SQLite catalog (read-only).
+Inspect a Geo API SQLite catalog (read-only).
 
 Flags:
   --database string   path to Geo SQLite database (default ./data/geo.db)

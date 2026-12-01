@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/download"
-	"finba.se/geo/internal/importer"
-	"finba.se/geo/internal/model"
-	"finba.se/geo/internal/release"
-	"finba.se/geo/internal/update"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/download"
+	"github.com/agharium/geo-api/internal/importer"
+	"github.com/agharium/geo-api/internal/model"
+	"github.com/agharium/geo-api/internal/release"
+	"github.com/agharium/geo-api/internal/update"
 
 	_ "modernc.org/sqlite"
 )

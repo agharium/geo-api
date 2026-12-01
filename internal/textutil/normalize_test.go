@@ -3,7 +3,7 @@ package textutil_test
 import (
 	"testing"
 
-	"finba.se/geo/internal/textutil"
+	"github.com/agharium/geo-api/internal/textutil"
 )
 
 func TestNormalizeSearch(t *testing.T) {

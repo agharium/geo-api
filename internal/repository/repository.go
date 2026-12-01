@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"finba.se/geo/internal/model"
-	"finba.se/geo/internal/textutil"
+	"github.com/agharium/geo-api/internal/model"
+	"github.com/agharium/geo-api/internal/textutil"
 )
 
 // ErrNotFound indicates a requested resource does not exist.

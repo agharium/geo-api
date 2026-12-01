@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	defaultUserAgent   = "finba-geo"
+	defaultUserAgent   = "geo-api"
 	defaultTimeout     = 2 * time.Minute
 	defaultMaxRedirect = 10
 	// DefaultMaxExtractedSize is 512 MiB.

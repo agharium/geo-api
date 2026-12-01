@@ -25,7 +25,7 @@ data/update.lock
 data/*.db
 data/*.db.tmp
 
-# Production Geo catalog is intentionally embedded in the container image
+# Production Geo catalog may be tracked locally or distributed as a release artifact
 !data/geo.db
 
 !testdata/**/*.db
@@ -33,6 +33,7 @@ data/*.db.tmp
 # Compiled binaries
 /bin/
 /dist/
+__pycache__/
 /api
 /importer
 *.exe

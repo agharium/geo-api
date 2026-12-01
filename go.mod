@@ -1,4 +1,4 @@
-module finba.se/geo
+module github.com/agharium/geo-api
 
 go 1.26.5
 

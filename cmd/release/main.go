@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"finba.se/geo/internal/release"
+	"github.com/agharium/geo-api/internal/release"
 )
 
 func main() {

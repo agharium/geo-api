@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: python3 -c 'import pathlib, subprocess, sys; files=(p for p in pathlib.Path(".").rglob("*.go") if ".git" not in p.parts); bad=[str(p) for p in files if subprocess.run(["gofmt", "-l", str(p)], check=True, capture_output=True, text=True).stdout]; print("\n".join(bad)); sys.exit(bool(bad))'
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go test -race ./...
+      - run: python3 -m unittest -v deploy.test_deploy
+      - run: bash -n deploy/install-geo-api-vm.sh deploy/install-cloudflared.sh deploy/geo-api-deploy.sh
+      - run: bash -n deploy/rollback-release.sh
+      - if: ${{ runner.os == 'Linux' }}
+        run: if command -v shellcheck >/dev/null 2>&1; then shellcheck deploy/*.sh; else echo 'ShellCheck not installed on runner; syntax checks still run.'; fi
+      - run: mkdir -p dist && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/geo-api ./cmd/api
+      - run: go run ./cmd/inspect --database ./data/geo.db --strict
+      - name: Scan for secrets with pinned Gitleaks release
+        run: |
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          curl --fail --location --silent --show-error \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            -o "$RUNNER_TEMP/gitleaks/gitleaks.tar.gz"
+          printf '%s  %s\n' \
+            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+            "$RUNNER_TEMP/gitleaks/gitleaks.tar.gz" | sha256sum --check --status
+          tar -xzf "$RUNNER_TEMP/gitleaks/gitleaks.tar.gz" \
+            -C "$RUNNER_TEMP/gitleaks" gitleaks
+          "$RUNNER_TEMP/gitleaks/gitleaks" detect --no-git --source . --redact

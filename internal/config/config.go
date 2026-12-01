@@ -7,13 +7,15 @@ import (
 	"strings"
 	"time"
 
-	"finba.se/geo/internal/access"
+	"github.com/agharium/geo-api/internal/access"
 )
 
 // Config holds HTTP API runtime settings.
 type Config struct {
+	Host              string
 	Port              string
 	Env               string
+	BasePath          string
 	DatabasePath      string
 	LogLevel          string
 	ReadTimeout       time.Duration
@@ -33,8 +35,10 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
+		Host:         getenv("GEO_HOST", "127.0.0.1"),
 		Port:         getenv("PORT", "8080"),
 		Env:          strings.ToLower(getenv("GEO_ENV", "development")),
+		BasePath:     normalizeBasePath(getenv("GEO_BASE_PATH", "")),
 		DatabasePath: getenv("GEO_DATABASE_PATH", "./data/geo.db"),
 		LogLevel:     strings.ToLower(getenv("LOG_LEVEL", "info")),
 	}
@@ -72,6 +76,9 @@ func Load() (Config, error) {
 	if cfg.DatabasePath == "" {
 		return Config{}, fmt.Errorf("GEO_DATABASE_PATH must not be empty")
 	}
+	if cfg.Host == "" {
+		return Config{}, fmt.Errorf("GEO_HOST must not be empty")
+	}
 
 	switch cfg.LogLevel {
 	case "debug", "info", "warn", "error":
@@ -85,7 +92,38 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("invalid GEO_ENV %q (want development|staging|production|test)", cfg.Env)
 	}
 
+	if cfg.Env == "production" {
+		if cfg.Access.InternalAPIKey == "" {
+			return Config{}, fmt.Errorf("GEO_INTERNAL_API_KEY is required in production")
+		}
+		if strings.Contains(strings.ToLower(cfg.Access.InternalAPIKey), "local-dev") ||
+			strings.Contains(strings.ToLower(cfg.Access.InternalAPIKey), "placeholder") ||
+			strings.Contains(strings.ToLower(cfg.Access.InternalAPIKey), "change-me") {
+			return Config{}, fmt.Errorf("GEO_INTERNAL_API_KEY must not use a development placeholder in production")
+		}
+	}
+
 	return cfg, nil
+}
+
+func normalizeBasePath(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "/" {
+		return ""
+	}
+	raw = "/" + strings.Trim(raw, "/")
+	raw = "/" + strings.Join(splitClean(raw), "/")
+	return raw
+}
+
+func splitClean(raw string) []string {
+	parts := make([]string, 0)
+	for _, part := range strings.Split(raw, "/") {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
+	return parts
 }
 
 func getenv(key, fallback string) string {

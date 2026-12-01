@@ -1,4 +1,4 @@
-// Package inspect reports whether a Finba Geo SQLite catalog is safe to serve.
+// Package inspect reports whether a Geo API SQLite catalog is safe to serve.
 package inspect
 
 import (
@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode"
 
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/model"
-	"finba.se/geo/internal/textutil"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/model"
+	"github.com/agharium/geo-api/internal/textutil"
 
 	_ "time/tzdata"
 )

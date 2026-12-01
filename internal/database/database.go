@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"finba.se/geo/internal/model"
+	"github.com/agharium/geo-api/internal/model"
 
 	_ "modernc.org/sqlite"
 )

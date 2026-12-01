@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"finba.se/geo/internal/download"
+	"github.com/agharium/geo-api/internal/download"
 )
 
 func main() {

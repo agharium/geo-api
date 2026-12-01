@@ -1,4 +1,4 @@
-// Package importer builds a Finba Geo SQLite catalog from the supplier cities CSV.
+// Package importer builds a Geo API SQLite catalog from the supplier cities CSV.
 package importer
 
 import (
@@ -15,9 +15,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/model"
-	"finba.se/geo/internal/textutil"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/model"
+	"github.com/agharium/geo-api/internal/textutil"
 
 	_ "time/tzdata" // ensure IANA zones resolve in slim environments
 )

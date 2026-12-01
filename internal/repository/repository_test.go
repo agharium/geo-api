@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/importer"
-	"finba.se/geo/internal/repository"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/importer"
+	"github.com/agharium/geo-api/internal/repository"
 )
 
 func TestRepositoryQueries(t *testing.T) {

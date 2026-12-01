@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"finba.se/geo/internal/download"
-	"finba.se/geo/internal/release"
+	"github.com/agharium/geo-api/internal/download"
+	"github.com/agharium/geo-api/internal/release"
 )
 
 // Exit codes for the update command.

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"finba.se/geo/internal/access"
+	"github.com/agharium/geo-api/internal/access"
 )
 
 func clearAccessEnv(t *testing.T) {
@@ -227,9 +227,9 @@ func TestRealClientIP(t *testing.T) {
 		}
 	})
 
-	t.Run("prefer cf when trusted", func(t *testing.T) {
+	t.Run("prefer cloudflare header from trusted loopback peer", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		req.RemoteAddr = "198.51.100.1:443"
+		req.RemoteAddr = "127.0.0.1:8080"
 		req.Header.Set("CF-Connecting-IP", "203.0.113.9")
 		req.Header.Set("X-Forwarded-For", "203.0.113.8")
 		if got := access.RealClientIP(req, true); got != "203.0.113.9" {
@@ -237,12 +237,22 @@ func TestRealClientIP(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid cf falls back to xff", func(t *testing.T) {
+	t.Run("untrusted peer cannot spoof forwarding headers", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
 		req.RemoteAddr = "198.51.100.1:443"
+		req.Header.Set("CF-Connecting-IP", "203.0.113.8")
+		req.Header.Set("X-Forwarded-For", "203.0.113.9")
+		if got := access.RealClientIP(req, true); got != "198.51.100.1" {
+			t.Fatalf("got=%s", got)
+		}
+	})
+
+	t.Run("invalid trusted cloudflare header falls back to peer", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = "127.0.0.1:8080"
 		req.Header.Set("CF-Connecting-IP", "not-an-ip")
-		req.Header.Set("X-Forwarded-For", " 203.0.113.8 , 10.0.0.1")
-		if got := access.RealClientIP(req, true); got != "203.0.113.8" {
+		req.Header.Set("X-Forwarded-For", "203.0.113.9")
+		if got := access.RealClientIP(req, true); got != "127.0.0.1" {
 			t.Fatalf("got=%s", got)
 		}
 	})

@@ -1,4 +1,4 @@
-.PHONY: tidy fmt vet test build run import inspect inspect-json release release-json download download-json download-extract update force-update update-json docker-build docker-run gen-api-key clean
+.PHONY: tidy fmt vet test race build production-build run import inspect inspect-json release release-json download download-json download-extract update force-update update-json docker-build docker-run gen-api-key clean
 
 INPUT ?= ./data/cities.csv
 OUTPUT ?= ./data/geo.db
@@ -16,11 +16,11 @@ VERSION ?= dev
 GIT_COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILD_DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w \
-	-X finba.se/geo/internal/buildinfo.Version=$(VERSION) \
-	-X finba.se/geo/internal/buildinfo.GitCommit=$(GIT_COMMIT) \
-	-X finba.se/geo/internal/buildinfo.BuildDate=$(BUILD_DATE)
+	-X github.com/agharium/geo-api/internal/buildinfo.Version=$(VERSION) \
+	-X github.com/agharium/geo-api/internal/buildinfo.GitCommit=$(GIT_COMMIT) \
+	-X github.com/agharium/geo-api/internal/buildinfo.BuildDate=$(BUILD_DATE)
 
-DOCKER_IMAGE ?= finba-geo:local
+DOCKER_IMAGE ?= geo-api:local
 
 tidy:
 	go mod tidy
@@ -34,16 +34,23 @@ vet:
 test:
 	go test ./...
 
+race:
+	go test -race ./...
+
 build:
-	go build -trimpath -ldflags="$(LDFLAGS)" -o bin/api ./cmd/api
+	go build -trimpath -ldflags="$(LDFLAGS)" -o bin/geo-api ./cmd/api
 	go build -o bin/importer ./cmd/importer
 	go build -o bin/inspect ./cmd/inspect
 	go build -o bin/release ./cmd/release
 	go build -o bin/download ./cmd/download
 	go build -o bin/update ./cmd/update
 
+production-build:
+	mkdir -p dist
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="$(LDFLAGS)" -o dist/geo-api ./cmd/api
+
 run: build
-	GEO_DATABASE_PATH=$(OUTPUT) ./bin/api
+	GEO_DATABASE_PATH=$(OUTPUT) ./bin/geo-api
 
 import:
 	@if [ -z "$(DATASET_VERSION)" ] || [ -z "$(DATASET_SHA256)" ]; then \

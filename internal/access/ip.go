@@ -8,33 +8,16 @@ import (
 
 // RealClientIP returns the best-effort client IP for rate limiting.
 //
-// When trustProxyHeaders is false (default), only RemoteAddr is used.
-// When true, priority is:
-//  1. CF-Connecting-IP
-//  2. first valid IP in X-Forwarded-For
-//  3. RemoteAddr
-//
-// Enable proxy-header trust only when every request is guaranteed to arrive
-// through a trusted proxy path (for example Cloudflare → Cloud Run).
+// When proxy trust is enabled, CF-Connecting-IP is used only when the immediate
+// peer is loopback. X-Forwarded-For is never trusted.
 func RealClientIP(r *http.Request, trustProxyHeaders bool) string {
-	if trustProxyHeaders {
+	peerIP := normalizeIP(stripHostPort(r.RemoteAddr))
+	if trustProxyHeaders && isLoopbackIP(peerIP) {
 		if ip := normalizeIP(r.Header.Get("CF-Connecting-IP")); ip != "" {
 			return ip
 		}
-		if ip := firstForwardedIP(r.Header.Get("X-Forwarded-For")); ip != "" {
-			return ip
-		}
 	}
-	return normalizeIP(stripHostPort(r.RemoteAddr))
-}
-
-func firstForwardedIP(header string) string {
-	for _, part := range strings.Split(header, ",") {
-		if ip := normalizeIP(part); ip != "" {
-			return ip
-		}
-	}
-	return ""
+	return peerIP
 }
 
 func stripHostPort(addr string) string {
@@ -62,4 +45,9 @@ func normalizeIP(raw string) string {
 		return ""
 	}
 	return ip.String()
+}
+
+func isLoopbackIP(raw string) bool {
+	ip := net.ParseIP(raw)
+	return ip != nil && ip.IsLoopback()
 }

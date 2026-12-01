@@ -10,12 +10,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/download"
-	"finba.se/geo/internal/importer"
-	"finba.se/geo/internal/inspect"
-	"finba.se/geo/internal/model"
-	"finba.se/geo/internal/release"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/download"
+	"github.com/agharium/geo-api/internal/importer"
+	"github.com/agharium/geo-api/internal/inspect"
+	"github.com/agharium/geo-api/internal/model"
+	"github.com/agharium/geo-api/internal/release"
 )
 
 // Options configures an update run.

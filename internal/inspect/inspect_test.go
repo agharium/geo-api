@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"finba.se/geo/internal/database"
-	"finba.se/geo/internal/importer"
-	"finba.se/geo/internal/inspect"
-	"finba.se/geo/internal/model"
+	"github.com/agharium/geo-api/internal/database"
+	"github.com/agharium/geo-api/internal/importer"
+	"github.com/agharium/geo-api/internal/inspect"
+	"github.com/agharium/geo-api/internal/model"
 
 	_ "modernc.org/sqlite"
 )
@@ -320,7 +320,7 @@ func TestHumanReportFields(t *testing.T) {
 	}
 	out := buf.String()
 	for _, want := range []string{
-		"Finba Geo database",
+		"Geo API database",
 		"Provider",
 		"Dataset version",
 		"Dataset SHA-256",

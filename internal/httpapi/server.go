@@ -1,4 +1,4 @@
-// Package httpapi serves the Finba Geo read-only REST API.
+// Package httpapi serves the Geo API read-only REST API.
 package httpapi
 
 import (
@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"finba.se/geo/internal/access"
-	"finba.se/geo/internal/buildinfo"
-	"finba.se/geo/internal/repository"
+	"github.com/agharium/geo-api/internal/access"
+	"github.com/agharium/geo-api/internal/buildinfo"
+	"github.com/agharium/geo-api/internal/repository"
 )
 
 const (
@@ -28,15 +28,17 @@ const (
 // Options configures optional HTTP server behavior without changing API contracts.
 type Options struct {
 	Environment string
+	BasePath    string
 }
 
 // Server hosts Geo HTTP handlers.
 type Server struct {
-	repo   *repository.Geo
-	logger *slog.Logger
-	access *access.Middleware
-	env    string
-	mux    *http.ServeMux
+	repo     *repository.Geo
+	logger   *slog.Logger
+	access   *access.Middleware
+	env      string
+	basePath string
+	mux      *http.ServeMux
 }
 
 // New constructs an API server.
@@ -51,11 +53,12 @@ func New(repo *repository.Geo, logger *slog.Logger, accessMW *access.Middleware,
 		o = opts[0]
 	}
 	s := &Server{
-		repo:   repo,
-		logger: logger,
-		access: accessMW,
-		env:    o.Environment,
-		mux:    http.NewServeMux(),
+		repo:     repo,
+		logger:   logger,
+		access:   accessMW,
+		env:      o.Environment,
+		basePath: normalizeBasePath(o.BasePath),
+		mux:      http.NewServeMux(),
 	}
 	s.routes()
 	return s
@@ -63,7 +66,42 @@ func New(repo *repository.Geo, logger *slog.Logger, accessMW *access.Middleware,
 
 // Handler returns the root HTTP handler with middleware applied.
 func (s *Server) Handler() http.Handler {
-	return s.withMiddleware(s.mux)
+	api := s.withMiddleware(s.mux)
+	if s.basePath == "" {
+		return api
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != s.basePath && !strings.HasPrefix(r.URL.Path, s.basePath+"/") {
+			writeError(w, http.StatusNotFound, "not_found", "Resource not found.")
+			return
+		}
+		clone := r.Clone(r.Context())
+		if r.URL.Path == s.basePath {
+			clone.URL.Path = "/"
+			clone.URL.RawPath = ""
+		} else {
+			clone.URL.Path = strings.TrimPrefix(r.URL.Path, s.basePath)
+			clone.URL.RawPath = ""
+		}
+		api.ServeHTTP(w, clone)
+	})
+}
+
+func normalizeBasePath(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "/" {
+		return ""
+	}
+	parts := make([]string, 0)
+	for _, part := range strings.Split(raw, "/") {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "/" + strings.Join(parts, "/")
 }
 
 func (s *Server) routes() {
@@ -362,7 +400,7 @@ func (s *Server) withMiddleware(next http.Handler) http.Handler {
 			"duration_ms", time.Since(start).Milliseconds(),
 			"request_id", reqID,
 		}
-		// Keep Cloud Run probe / version traffic out of info logs.
+		// Keep probe / version traffic out of info logs.
 		if isQuietPath(r.URL.Path) {
 			s.logger.Debug("request", attrs...)
 			return

@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"finba.se/geo/internal/download"
-	"finba.se/geo/internal/release"
+	"github.com/agharium/geo-api/internal/download"
+	"github.com/agharium/geo-api/internal/release"
 )
 
 func TestDownloadSuccessAndChecksum(t *testing.T) {
@@ -26,7 +26,7 @@ func TestDownloadSuccessAndChecksum(t *testing.T) {
 	digest := hex.EncodeToString(sum[:])
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("User-Agent") != "finba-geo" {
+		if r.Header.Get("User-Agent") != "geo-api" {
 			t.Fatalf("ua=%q", r.Header.Get("User-Agent"))
 		}
 		if r.Header.Get("Accept") != "application/octet-stream" {

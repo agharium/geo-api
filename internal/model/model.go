@@ -1,4 +1,4 @@
-// Package model defines Finba Geo entities independent of any supplier schema.
+// Package model defines Geo API entities independent of any supplier schema.
 package model
 
 // SchemaVersion is the SQLite schema version written into metadata.

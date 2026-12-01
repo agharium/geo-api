@@ -1,0 +1,152 @@
+name: Production deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geo-api-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && vars.GEO_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Build Linux AMD64 binary and validate catalog
+        run: |
+          mkdir -p dist
+          BUILD_DATE=$(git show -s --format=%cI "$GITHUB_SHA")
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+            -ldflags="-s -w -X github.com/agharium/geo-api/internal/buildinfo.Version=${GITHUB_SHA} -X github.com/agharium/geo-api/internal/buildinfo.GitCommit=${GITHUB_SHA} -X github.com/agharium/geo-api/internal/buildinfo.BuildDate=${BUILD_DATE}" \
+            -o dist/geo-api ./cmd/api
+          go run ./cmd/inspect --database ./data/geo.db --strict
+
+      - name: Prepare release archive
+        run: |
+          mkdir -p dist/release
+          install -m 0755 dist/geo-api dist/release/geo-api
+          install -m 0644 data/geo.db dist/release/geo.db
+          (cd dist/release && sha256sum geo-api geo.db > SHA256SUMS)
+          tar -czf "dist/geo-api-${GITHUB_SHA}.tar.gz" -C dist/release geo-api geo.db SHA256SUMS
+
+      - name: Install verified Cloudflare Access SSH client
+        run: |
+          install -d -m 0755 "${HOME}/.local/bin"
+          bash deploy/install-cloudflared.sh "${HOME}/.local/bin/cloudflared"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+
+      - name: Configure verified SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.GEO_DEPLOY_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.GEO_DEPLOY_SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.GEO_DEPLOY_SSH_HOST }}
+          SSH_USER: ${{ secrets.GEO_DEPLOY_SSH_USER }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$SSH_KNOWN_HOSTS"
+          test -n "$SSH_HOST"
+          test -n "$SSH_USER"
+          if [[ ! "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ||
+            ! "$SSH_USER" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]]; then
+            echo "SSH host or user contains unsupported characters." >&2
+            exit 1
+          fi
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
+          chmod 0600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 0600 ~/.ssh/known_hosts
+          ssh-keygen -F "$SSH_HOST" -f ~/.ssh/known_hosts |
+            awk '$2 == "ssh-ed25519" { found = 1 } END { exit !found }'
+          cat > ~/.ssh/config <<EOF
+          Host geo-api-vm
+            HostName ${SSH_HOST}
+            User ${SSH_USER}
+            IdentityFile ${HOME}/.ssh/id_ed25519
+            IdentitiesOnly yes
+            UserKnownHostsFile ${HOME}/.ssh/known_hosts
+            StrictHostKeyChecking yes
+            UpdateHostKeys no
+            BatchMode yes
+            ConnectTimeout 10
+            ServerAliveInterval 15
+            ServerAliveCountMax 3
+            ProxyCommand ${HOME}/.local/bin/cloudflared access ssh --hostname %h
+          EOF
+          chmod 0600 ~/.ssh/config
+
+      - name: Stage and activate immutable release
+        env:
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.GEO_TUNNEL_SERVICE_TOKEN_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.GEO_TUNNEL_SERVICE_TOKEN_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$TUNNEL_SERVICE_TOKEN_ID"
+          test -n "$TUNNEL_SERVICE_TOKEN_SECRET"
+          artifact="geo-api-${GITHUB_SHA}.tar.gz"
+          remote_root=/var/lib/geo-api-deploy/incoming
+          trap 'rm -f -- "dist/$artifact"' EXIT
+          scp -F "${HOME}/.ssh/config" "dist/$artifact" \
+            "geo-api-vm:${remote_root}/${GITHUB_SHA}.tar.gz"
+          printf '%s\n' "$GITHUB_SHA" | ssh -F "${HOME}/.ssh/config" geo-api-vm '
+            set -eu
+            IFS= read -r release_id
+            case "$release_id" in *[!a-f0-9]*|"") exit 2 ;; esac
+            [ "${#release_id}" -eq 40 ] || exit 2
+            archive="/var/lib/geo-api-deploy/incoming/${release_id}.tar.gz"
+            deploy_status=0
+            sudo -n /opt/geo-api/bin/activate-release.sh "$release_id" || deploy_status=$?
+            cleanup_status=0
+            rm -f -- "$archive" || cleanup_status=$?
+            if [ "$deploy_status" -ne 0 ]; then
+              echo "Release activation failed with status $deploy_status." >&2
+              exit "$deploy_status"
+            fi
+            if [ "$cleanup_status" -ne 0 ]; then
+              echo "Release archive cleanup failed with status $cleanup_status." >&2
+              exit "$cleanup_status"
+            fi
+          '
+
+      - name: External Cloudflare smoke test
+        continue-on-error: true
+        env:
+          API_BASE_URL: ${{ vars.GEO_EXTERNAL_API_BASE_URL }}
+          SMOKE_API_KEY: ${{ secrets.GEO_SMOKE_API_KEY }}
+        run: |
+          if [[ -z "$API_BASE_URL" ]]; then
+            echo "External smoke test skipped: GEO_EXTERNAL_API_BASE_URL is not configured."
+            exit 0
+          fi
+          API_BASE_URL="${API_BASE_URL%/}"
+          if [[ ! "$API_BASE_URL" =~ ^https://[^/]+/geo$ ]]; then
+            echo "GEO_EXTERNAL_API_BASE_URL must be an HTTPS API base URL ending in exactly /geo."
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 2 --connect-timeout 3 --max-time 8 "$API_BASE_URL/health"
+          version=$(curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 2 --connect-timeout 3 --max-time 8 "$API_BASE_URL/version")
+          test "$(printf '%s' "$version" | jq -r .gitCommit)" = "$GITHUB_SHA"
+          auth=()
+          if [[ -n "$SMOKE_API_KEY" ]]; then
+            auth=(-H "X-API-Key: $SMOKE_API_KEY")
+          fi
+          curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 2 --connect-timeout 3 --max-time 8 "${auth[@]}" "$API_BASE_URL/v1/countries/search?q=Brazil&limit=1"

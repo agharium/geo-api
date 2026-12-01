@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"finba.se/geo/internal/release"
+	"github.com/agharium/geo-api/internal/release"
 )
 
 // FindAsset returns the release asset with an exact name match.

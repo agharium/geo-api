@@ -11,7 +11,7 @@ import (
 
 const (
 	defaultBaseURL   = "https://api.github.com"
-	defaultUserAgent = "finba-geo"
+	defaultUserAgent = "geo-api"
 	defaultTimeout   = 30 * time.Second
 )
 
